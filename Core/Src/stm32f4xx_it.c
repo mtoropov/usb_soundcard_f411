@@ -57,6 +57,7 @@
 /* External variables --------------------------------------------------------*/
 extern PCD_HandleTypeDef hpcd_USB_OTG_FS;
 extern TIM_HandleTypeDef htim11;
+extern DMA_HandleTypeDef hdma_i2s2_tx;
 
 /* USER CODE BEGIN EV */
 
@@ -189,5 +190,13 @@ void OTG_FS_IRQHandler(void)
 }
 
 /* USER CODE BEGIN 1 */
+
+/**
+  * @brief This function handles DMA1 stream4 global interrupt (I2S2 TX).
+  */
+void DMA1_Stream4_IRQHandler(void)
+{
+  HAL_DMA_IRQHandler(&hdma_i2s2_tx);
+}
 
 /* USER CODE END 1 */

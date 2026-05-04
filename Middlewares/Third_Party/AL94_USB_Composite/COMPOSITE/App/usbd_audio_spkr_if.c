@@ -23,7 +23,7 @@
 #include "usbd_audio_spkr_if.h"
 
 /* USER CODE BEGIN INCLUDE */
-//#include "cs43l22.h"
+#include "i2s.h"
 /* USER CODE END INCLUDE */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -187,14 +187,13 @@ static int8_t AUDIO_AudioCmd(uint8_t* pbuf, uint32_t size, uint8_t cmd)
   switch(cmd)
   {
     case AUDIO_CMD_START:
-    break;
+      HAL_I2S_Transmit_DMA(&hi2s2, (uint16_t*)pbuf, AUDIO_TOTAL_BUF_SIZE / 2U);
+      break;
 
     case AUDIO_CMD_PLAY:
-    break;	
+      break;
   }
-  UNUSED(pbuf);
   UNUSED(size);
-  UNUSED(cmd);
   return (USBD_OK);
   /* USER CODE END 2 */
 }
@@ -276,6 +275,22 @@ void HalfTransfer_CallBack(void)
 }
 
 /* USER CODE BEGIN PRIVATE_FUNCTIONS_IMPLEMENTATION */
+
+void HAL_I2S_TxCpltCallback(I2S_HandleTypeDef *hi2s)
+{
+  if (hi2s->Instance == SPI2)
+  {
+    TransferComplete_CallBack();
+  }
+}
+
+void HAL_I2S_TxHalfCpltCallback(I2S_HandleTypeDef *hi2s)
+{
+  if (hi2s->Instance == SPI2)
+  {
+    HalfTransfer_CallBack();
+  }
+}
 
 /* USER CODE END PRIVATE_FUNCTIONS_IMPLEMENTATION */
 
