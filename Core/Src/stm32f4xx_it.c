@@ -57,10 +57,9 @@
 /* External variables --------------------------------------------------------*/
 extern PCD_HandleTypeDef hpcd_USB_OTG_FS;
 extern TIM_HandleTypeDef htim11;
-extern DMA_HandleTypeDef hdma_i2s2_tx;
 
 /* USER CODE BEGIN EV */
-
+extern DMA_HandleTypeDef hdma_i2s2_tx;
 /* USER CODE END EV */
 
 /******************************************************************************/

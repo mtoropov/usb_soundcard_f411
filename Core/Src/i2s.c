@@ -21,11 +21,10 @@
 #include "i2s.h"
 
 /* USER CODE BEGIN 0 */
-
+DMA_HandleTypeDef hdma_i2s2_tx;
 /* USER CODE END 0 */
 
 I2S_HandleTypeDef hi2s2;
-DMA_HandleTypeDef hdma_i2s2_tx;
 
 /* I2S2 init function */
 void MX_I2S2_Init(void)
@@ -71,8 +70,8 @@ void HAL_I2S_MspInit(I2S_HandleTypeDef* i2sHandle)
   /** Initializes the peripherals clock
   */
     PeriphClkInitStruct.PeriphClockSelection = RCC_PERIPHCLK_I2S;
-    PeriphClkInitStruct.PLLI2S.PLLI2SN = 192;
-    PeriphClkInitStruct.PLLI2S.PLLI2SM = 16;
+    PeriphClkInitStruct.PLLI2S.PLLI2SN = 254;
+    PeriphClkInitStruct.PLLI2S.PLLI2SM = 25;
     PeriphClkInitStruct.PLLI2S.PLLI2SR = 2;
     if (HAL_RCCEx_PeriphCLKConfig(&PeriphClkInitStruct) != HAL_OK)
     {
