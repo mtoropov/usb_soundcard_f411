@@ -45,7 +45,7 @@ extern "C" {
 
 #define AUDIO_SPKR_STR_DESC                          "STM32 SPEAKER"
 
-#define USBD_AUDIO_FREQ                               16000U
+#define USBD_AUDIO_FREQ                               96000U
 
 #define USBD_AUDIO_SPKR_CONFIG_DESC_SIZE              117
 
