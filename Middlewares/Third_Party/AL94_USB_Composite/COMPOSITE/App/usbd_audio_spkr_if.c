@@ -89,7 +89,10 @@
   */
 
 /* USER CODE BEGIN PRIVATE_VARIABLES */
-
+static volatile uint32_t lastPacketTick  = 0U;
+static volatile uint8_t  audioRunning    = 0U;
+/* Timeout (ms) without USB packets before stopping I2S DMA */
+#define AUDIO_PACKET_TIMEOUT_MS  100U
 /* USER CODE END PRIVATE_VARIABLES */
 
 /**
@@ -170,6 +173,8 @@ static int8_t AUDIO_DeInit(uint32_t options)
 {
   /* USER CODE BEGIN 1 */
   UNUSED(options);
+  HAL_I2S_DMAStop(&hi2s2);
+  audioRunning = 0U;
   return (USBD_OK);
   /* USER CODE END 1 */
 }
@@ -187,13 +192,19 @@ static int8_t AUDIO_AudioCmd(uint8_t* pbuf, uint32_t size, uint8_t cmd)
   switch(cmd)
   {
     case AUDIO_CMD_START:
+      lastPacketTick = HAL_GetTick();
+      audioRunning   = 1U;
       HAL_I2S_Transmit_DMA(&hi2s2, (uint16_t*)pbuf, AUDIO_TOTAL_BUF_SIZE / 2U);
       break;
 
     case AUDIO_CMD_PLAY:
       break;
+
+    case AUDIO_CMD_STOP:
+      HAL_I2S_DMAStop(&hi2s2);
+      audioRunning = 0U;
+      break;
   }
-  UNUSED(size);
   return (USBD_OK);
   /* USER CODE END 2 */
 }
@@ -237,6 +248,8 @@ static int8_t AUDIO_PeriodicTC(uint8_t *pbuf, uint32_t size, uint8_t cmd)
   UNUSED(pbuf);
   UNUSED(size);
   UNUSED(cmd);
+  /* Update watchdog tick on every received USB audio packet */
+  lastPacketTick = HAL_GetTick();
   return (USBD_OK);
   /* USER CODE END 5 */
 }
@@ -280,7 +293,17 @@ void HAL_I2S_TxCpltCallback(I2S_HandleTypeDef *hi2s)
 {
   if (hi2s->Instance == SPI2)
   {
-    TransferComplete_CallBack();
+    if (audioRunning &&
+        (HAL_GetTick() - lastPacketTick) > AUDIO_PACKET_TIMEOUT_MS)
+    {
+      /* No USB packets received for a while — cable was likely unplugged */
+      HAL_I2S_DMAStop(&hi2s2);
+      audioRunning = 0U;
+    }
+    else
+    {
+      TransferComplete_CallBack();
+    }
   }
 }
 

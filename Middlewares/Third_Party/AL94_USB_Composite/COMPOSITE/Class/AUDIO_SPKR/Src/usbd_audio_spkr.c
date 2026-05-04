@@ -516,6 +516,10 @@ static uint8_t USBD_AUDIO_SPKR_Setup(USBD_HandleTypeDef *pdev,
                                          haudio->buffer,
                                          AUDIO_OUT_PACKET);
           }
+          else
+          {
+            ((USBD_AUDIO_SPKR_ItfTypeDef *)pdev->pUserData_UAC_SPKR)->AudioCmd(NULL, 0U, AUDIO_CMD_STOP);
+          }
         }
         else
         {
