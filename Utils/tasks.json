@@ -1,0 +1,56 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "Update Configs",
+            "type": "shell",
+            "command": "python ./Utils/deploy_config.py OR python3 ./Utils/deploy_config.py",
+            "group": "build",
+            "options": {
+                "statusbar": {
+                    "label": "$(sync) Update Configs",
+                    "color": "#a200ff"
+                }
+            }
+        },
+        {
+            "label": "Build",
+            "type": "shell",
+            "command": "make all",
+            "problemMatcher": [
+                "$gcc"
+            ],
+            "group": "build",
+            "options": {
+                "statusbar": {
+                    "label": "$(extensions) Build",
+                    "color": "#ffb20a"
+                }
+            }
+        },
+        {
+            "label": "Clean",
+            "type": "shell",
+            "command": "make clean",
+            "group": "build",
+            "options": {
+                "statusbar": {
+                    "label": "$(trash) Clean",
+                    "color": "#ff3535"
+                }
+            }
+        },
+        {
+            "label": "Flash",
+            "type": "shell",
+            "command": "make flash-stlink",
+            "group": "build",
+            "options": {
+                "statusbar": {
+                    "label": "$(symbol-event) Flash",
+                    "color": "#5fca34"
+                }
+            }
+        }
+    ]
+}
