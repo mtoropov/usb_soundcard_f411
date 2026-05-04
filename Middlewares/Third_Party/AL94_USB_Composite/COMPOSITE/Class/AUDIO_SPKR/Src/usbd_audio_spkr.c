@@ -504,6 +504,18 @@ static uint8_t USBD_AUDIO_SPKR_Setup(USBD_HandleTypeDef *pdev,
         if ((uint8_t)(req->wValue) <= USBD_MAX_NUM_INTERFACES)
         {
           haudio->alt_setting = (uint8_t)(req->wValue);
+
+          if (haudio->alt_setting == 1U)
+          {
+            haudio->offset    = AUDIO_OFFSET_UNKNOWN;
+            haudio->wr_ptr    = 0U;
+            haudio->rd_ptr    = 0U;
+            haudio->rd_enable = 0U;
+
+            (void)USBD_LL_PrepareReceive(pdev, AUDIO_SPKR_EP,
+                                         haudio->buffer,
+                                         AUDIO_OUT_PACKET);
+          }
         }
         else
         {
@@ -713,8 +725,20 @@ static uint8_t USBD_AUDIO_SPKR_IsoINIncomplete(USBD_HandleTypeDef *pdev, uint8_t
   */
 static uint8_t USBD_AUDIO_SPKR_IsoOutIncomplete(USBD_HandleTypeDef *pdev, uint8_t epnum)
 {
-  UNUSED(pdev);
-  UNUSED(epnum);
+  USBD_AUDIO_SPKR_HandleTypeDef *haudio;
+  haudio = (USBD_AUDIO_SPKR_HandleTypeDef *)pdev->pClassData_UAC_SPKR;
+
+  if (haudio == NULL)
+  {
+    return (uint8_t)USBD_FAIL;
+  }
+
+  if (epnum == AUDIO_SPKR_EP && haudio->alt_setting == 1U)
+  {
+    (void)USBD_LL_PrepareReceive(pdev, AUDIO_SPKR_EP,
+                                 &haudio->buffer[haudio->wr_ptr],
+                                 AUDIO_OUT_PACKET);
+  }
 
   return (uint8_t)USBD_OK;
 }
