@@ -30,6 +30,7 @@
 #else
 #include "usb_otg.h"
 #endif
+#include "i2s.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -46,6 +47,30 @@ void Error_Handler(void);
 /* External functions --------------------------------------------------------*/
 
 /* USER CODE BEGIN 0 */
+static void USB_CoreSoftReset(PCD_HandleTypeDef *hpcd)
+{
+  uint32_t timeout = 0xFFFFU;
+  USB_OTG_GlobalTypeDef *USBx = (USB_OTG_GlobalTypeDef *)hpcd->Instance;
+
+  if (USBx == NULL)
+  {
+    return;
+  }
+
+  /* Wait for AHB master idle */
+  while (((USBx->GRSTCTL & USB_OTG_GRSTCTL_AHBIDL) == 0U) && (timeout > 0U))
+  {
+    timeout--;
+  }
+
+  /* Core soft reset */
+  USBx->GRSTCTL |= USB_OTG_GRSTCTL_CSRST;
+  timeout = 0xFFFFU;
+  while (((USBx->GRSTCTL & USB_OTG_GRSTCTL_CSRST) != 0U) && (timeout > 0U))
+  {
+    timeout--;
+  }
+}
 
 /* USER CODE END 0 */
 
@@ -195,13 +220,9 @@ void HAL_PCD_SuspendCallback(PCD_HandleTypeDef *hpcd)
   USBD_LL_Suspend((USBD_HandleTypeDef *)hpcd->pData);
 #if (!STM32F1_DEVICE)
   __HAL_PCD_GATE_PHYCLOCK(hpcd);
-  /* Enter in STOP mode. */
   /* USER CODE BEGIN 2 */
-  if (hpcd->Init.low_power_enable)
-  {
-    /* Set SLEEPDEEP bit and SleepOnExit of Cortex System Control Register. */
-    SCB->SCR |= (uint32_t)((uint32_t)(SCB_SCR_SLEEPDEEP_Msk | SCB_SCR_SLEEPONEXIT_Msk));
-  }
+  /* Keep core awake for robust USB hot-unplug/replug behavior. */
+  SCB->SCR &= (uint32_t)~((uint32_t)(SCB_SCR_SLEEPDEEP_Msk | SCB_SCR_SLEEPONEXIT_Msk));
 #endif
   /* USER CODE END 2 */
 }
@@ -265,7 +286,11 @@ static void PCD_ConnectCallback(PCD_HandleTypeDef *hpcd)
 void HAL_PCD_ConnectCallback(PCD_HandleTypeDef *hpcd)
 #endif /* USE_HAL_PCD_REGISTER_CALLBACKS */
 {
-  USBD_LL_DevConnected((USBD_HandleTypeDef *)hpcd->pData);
+  USBD_HandleTypeDef *pdev = (USBD_HandleTypeDef *)hpcd->pData;
+  (void)USBD_LL_SetUSBAddress(pdev, 0U);
+  USB_CoreSoftReset(hpcd);
+  (void)USBD_LL_Start(pdev);
+  USBD_LL_DevConnected(pdev);
 }
 
 /**
@@ -279,7 +304,13 @@ static void PCD_DisconnectCallback(PCD_HandleTypeDef *hpcd)
 void HAL_PCD_DisconnectCallback(PCD_HandleTypeDef *hpcd)
 #endif /* USE_HAL_PCD_REGISTER_CALLBACKS */
 {
-  USBD_LL_DevDisconnected((USBD_HandleTypeDef *)hpcd->pData);
+  USBD_HandleTypeDef *pdev = (USBD_HandleTypeDef *)hpcd->pData;
+  /* Ensure audio engine is fully stopped when cable is unplugged. */
+  (void)HAL_I2S_DMAStop(&hi2s2);
+  (void)USBD_LL_SetUSBAddress(pdev, 0U);
+  (void)USBD_LL_Stop(pdev);
+  USB_CoreSoftReset(hpcd);
+  USBD_LL_DevDisconnected(pdev);
 }
 
 /*******************************************************************************
