@@ -119,6 +119,12 @@ def generate_clangd(variables: dict) -> str:
     ]
     for flag in [*include_flags, *define_flags, *cpu_flags]:
         lines.append(f"    - {flag}")
+    lines.extend([
+        "Diagnostics:",
+        "  UnusedIncludes: None",
+        "  Suppress:",
+        "    - unused-includes",
+    ])
 
     return "\n".join(lines) + "\n"
 
