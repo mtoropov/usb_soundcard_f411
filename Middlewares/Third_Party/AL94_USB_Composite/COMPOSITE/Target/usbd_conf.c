@@ -447,7 +447,8 @@ USBD_StatusTypeDef USBD_LL_Init(USBD_HandleTypeDef *pdev)
 #endif
 #else /** if HAL_PCDEx_SetRxFiFo() is used by HAL driver */
 
-    HAL_PCDEx_SetRxFiFoInBytes(hpcd_USB_OTG_PTR, 512); // ALL OUT EP Buffer
+    /* Must be larger than the biggest OUT packet (Audio speaker: 768 bytes @ 96k/32-bit stereo). */
+    HAL_PCDEx_SetRxFiFoInBytes(hpcd_USB_OTG_PTR, 1024); // ALL OUT EP Buffer
 
     HAL_PCDEx_SetTxFiFoInBytes(hpcd_USB_OTG_PTR, 0, 64); // EP0 IN
 

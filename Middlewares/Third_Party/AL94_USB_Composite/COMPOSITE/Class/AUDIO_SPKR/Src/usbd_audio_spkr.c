@@ -96,8 +96,8 @@ uint8_t AUDIO_SPKR_STR_DESC_IDX = _AUDIO_SPKR_STR_DESC_IDX;
   */
 #define AUDIO_SAMPLE_FREQ(frq) (uint8_t)(frq), (uint8_t)((frq >> 8)), (uint8_t)((frq >> 16))
 
-#define AUDIO_PACKET_SZE(frq) (uint8_t)(((frq * 2U * 2U) / 1000U) & 0xFFU), \
-                              (uint8_t)((((frq * 2U * 2U) / 1000U) >> 8) & 0xFFU)
+#define AUDIO_PACKET_SZE(frq) (uint8_t)(((frq * 2U * 4U) / 1000U) & 0xFFU), \
+                              (uint8_t)((((frq * 2U * 4U) / 1000U) >> 8) & 0xFFU)
 
 /**
   * @}
@@ -196,7 +196,7 @@ __ALIGN_BEGIN static uint8_t USBD_AUDIO_SPKR_CfgDesc[USBD_AUDIO_SPKR_CONFIG_DESC
         AUDIO_CONTROL_HEADER,            /* bDescriptorSubtype */
         0x00, /* 1.00 */                 /* bcdADC */
         0x01,
-        0x27, /* wTotalLength = 39*/
+        0x28, /* wTotalLength = 40*/
         0x00,
         0x01,                  /* bInCollection */
         _AUDIO_SPKR_AS_ITF_NBR, /* baInterfaceNr */
@@ -210,15 +210,15 @@ __ALIGN_BEGIN static uint8_t USBD_AUDIO_SPKR_CfgDesc[USBD_AUDIO_SPKR_CONFIG_DESC
         0x01,                            /* wTerminalType AUDIO_TERMINAL_USB_STREAMING   0x0101 */
         0x01,
         0x00, /* bAssocTerminal */
-        0x01, /* bNrChannels */
-        0x00, /* wChannelConfig 0x0000  Mono */
+        0x02, /* bNrChannels */
+        0x03, /* wChannelConfig 0x0003 Stereo (L | R) */
         0x00,
         0x00, /* iChannelNames */
         0x00, /* iTerminal */
         /* 12 byte*/
 
         /* USB Speaker Audio Feature Unit Descriptor */
-        0x09,                            /* bLength */
+        0x0A,                            /* bLength */
         AUDIO_INTERFACE_DESCRIPTOR_TYPE, /* bDescriptorType */
         AUDIO_CONTROL_FEATURE_UNIT,      /* bDescriptorSubtype */
         AUDIO_STREAMING_CTRL,            /* bUnitID */
@@ -226,8 +226,9 @@ __ALIGN_BEGIN static uint8_t USBD_AUDIO_SPKR_CfgDesc[USBD_AUDIO_SPKR_CONFIG_DESC
         0x01,                            /* bControlSize */
         AUDIO_CONTROL_MUTE,              /* bmaControls(0) */
         0x00,                            /* bmaControls(1) */
+        0x00,                            /* bmaControls(2) */
         0x00,                            /* iTerminal */
-        /* 09 byte*/
+        /* 10 byte*/
 
         /*USB Speaker Output Terminal Descriptor */
         0x09,                            /* bLength */
@@ -283,8 +284,8 @@ __ALIGN_BEGIN static uint8_t USBD_AUDIO_SPKR_CfgDesc[USBD_AUDIO_SPKR_CONFIG_DESC
         AUDIO_STREAMING_FORMAT_TYPE,        /* bDescriptorSubtype */
         AUDIO_FORMAT_TYPE_I,                /* bFormatType */
         0x02,                               /* bNrChannels */
-        0x02,                               /* bSubFrameSize :  2 Bytes per frame (16bits) */
-        16,                                 /* bBitResolution (16-bits per sample) */
+        0x04,                               /* bSubFrameSize : 4 Bytes per frame */
+        32,                                 /* bBitResolution (32-bits per sample) */
         0x01,                               /* bSamFreqType only one frequency supported */
         AUDIO_SAMPLE_FREQ(USBD_AUDIO_FREQ), /* Audio sampling frequency coded on 3 bytes */
         /* 11 byte*/
@@ -294,7 +295,7 @@ __ALIGN_BEGIN static uint8_t USBD_AUDIO_SPKR_CfgDesc[USBD_AUDIO_SPKR_CONFIG_DESC
         USB_DESC_TYPE_ENDPOINT,            /* bDescriptorType */
         _AUDIO_SPKR_EP,                     /* bEndpointAddress 1 out endpoint */
         USBD_EP_TYPE_ISOC,                 /* bmAttributes */
-        AUDIO_PACKET_SZE(USBD_AUDIO_FREQ), /* wMaxPacketSize in Bytes (Freq(Samples)*2(Stereo)*2(HalfWord)) */
+        AUDIO_PACKET_SZE(USBD_AUDIO_FREQ), /* wMaxPacketSize in Bytes (Freq * Channels * 4 bytes) */
         AUDIO_FS_BINTERVAL,                /* bInterval */
         0x00,                              /* bRefresh */
         0x00,                              /* bSynchAddress */
@@ -511,6 +512,12 @@ static uint8_t USBD_AUDIO_SPKR_Setup(USBD_HandleTypeDef *pdev,
             haudio->wr_ptr    = 0U;
             haudio->rd_ptr    = 0U;
             haudio->rd_enable = 0U;
+            /* Clear ring buffer before enabling DMA to avoid stale data click at stream start. */
+            (void)USBD_memset(haudio->buffer, 0, AUDIO_TOTAL_BUF_SIZE);
+            ((USBD_AUDIO_SPKR_ItfTypeDef *)pdev->pUserData_UAC_SPKR)->AudioCmd(&haudio->buffer[0],
+                                                                                AUDIO_TOTAL_BUF_SIZE / 2U,
+                                                                                AUDIO_CMD_START);
+            haudio->offset = AUDIO_OFFSET_NONE;
 
             (void)USBD_LL_PrepareReceive(pdev, AUDIO_SPKR_EP,
                                          haudio->buffer,
@@ -780,12 +787,6 @@ static uint8_t USBD_AUDIO_SPKR_DataOut(USBD_HandleTypeDef *pdev, uint8_t epnum)
     {
       /* All buffers are full: roll back */
       haudio->wr_ptr = 0U;
-
-      if (haudio->offset == AUDIO_OFFSET_UNKNOWN)
-      {
-        ((USBD_AUDIO_SPKR_ItfTypeDef *)pdev->pUserData_UAC_SPKR)->AudioCmd(&haudio->buffer[0], AUDIO_TOTAL_BUF_SIZE / 2U, AUDIO_CMD_START);
-        haudio->offset = AUDIO_OFFSET_NONE;
-      }
     }
 
     if (haudio->rd_enable == 0U)
@@ -897,9 +898,9 @@ void USBD_Update_Audio_SPKR_DESC(uint8_t *desc,
   desc[19] = ac_itf;
   desc[25] = str_idx;
   desc[34] = as_itf;
-  desc[67] = as_itf;
-  desc[76] = as_itf;
-  desc[103] = out_ep;
+  desc[68] = as_itf;
+  desc[77] = as_itf;
+  desc[104] = out_ep;
 
   AUDIO_SPKR_EP = out_ep;
   AUDIO_SPKR_AC_ITF_NBR = ac_itf;

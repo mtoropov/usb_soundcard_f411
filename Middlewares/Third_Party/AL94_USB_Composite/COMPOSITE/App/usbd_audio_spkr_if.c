@@ -128,7 +128,6 @@ static int8_t AUDIO_PeriodicTC(uint8_t *pbuf, uint32_t size, uint8_t cmd);
 static int8_t AUDIO_GetState(void);
 
 /* USER CODE BEGIN PRIVATE_FUNCTIONS_DECLARATION */
-
 /* USER CODE END PRIVATE_FUNCTIONS_DECLARATION */
 
 /**
@@ -189,12 +188,23 @@ static int8_t AUDIO_DeInit(uint32_t options)
 static int8_t AUDIO_AudioCmd(uint8_t* pbuf, uint32_t size, uint8_t cmd)
 {
   /* USER CODE BEGIN 2 */
+  UNUSED(size);
   switch(cmd)
   {
     case AUDIO_CMD_START:
+      if (audioRunning != 0U)
+      {
+        return (USBD_OK);
+      }
       lastPacketTick = HAL_GetTick();
-      audioRunning   = 1U;
-      HAL_I2S_Transmit_DMA(&hi2s2, (uint16_t*)pbuf, AUDIO_TOTAL_BUF_SIZE / 2U);
+      if (HAL_I2S_Transmit_DMA(&hi2s2, (uint16_t*)pbuf, AUDIO_TOTAL_BUF_SIZE / 4U) == HAL_OK)
+      {
+        audioRunning = 1U;
+      }
+      else
+      {
+        audioRunning = 0U;
+      }
       break;
 
     case AUDIO_CMD_PLAY:
@@ -245,9 +255,19 @@ static int8_t AUDIO_MuteCtl(uint8_t cmd)
 static int8_t AUDIO_PeriodicTC(uint8_t *pbuf, uint32_t size, uint8_t cmd)
 {
   /* USER CODE BEGIN 5 */
-  UNUSED(pbuf);
-  UNUSED(size);
   UNUSED(cmd);
+  /* USB PCM32 LE -> STM32 I2S 32-bit slot word order:
+     swap 16-bit halves in each 32-bit sample: [b0 b1 b2 b3] -> [b2 b3 b0 b1]. */
+  for (uint32_t i = 0U; (i + 3U) < size; i += 4U)
+  {
+    uint8_t b0 = pbuf[i];
+    uint8_t b1 = pbuf[i + 1U];
+    pbuf[i]     = pbuf[i + 2U];
+    pbuf[i + 1U] = pbuf[i + 3U];
+    pbuf[i + 2U] = b0;
+    pbuf[i + 3U] = b1;
+  }
+
   /* Update watchdog tick on every received USB audio packet */
   lastPacketTick = HAL_GetTick();
   return (USBD_OK);
