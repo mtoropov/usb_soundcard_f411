@@ -9,7 +9,7 @@
             "options": {
                 "statusbar": {
                     "label": "$(sync) Update Configs",
-                    "color": "#a200ff"
+                    "color": "#b644f8"
                 }
             }
         },
@@ -24,6 +24,21 @@
             "options": {
                 "statusbar": {
                     "label": "$(extensions) Build",
+                    "color": "#a9ff0a"
+                }
+            }
+        },
+        {
+            "label": "Full Rebuild",
+            "type": "shell",
+            "command": "make clean all",
+            "problemMatcher": [
+                "$gcc"
+            ],
+            "group": "build",
+            "options": {
+                "statusbar": {
+                    "label": "$(extensions) Full Rebuild",
                     "color": "#ffb20a"
                 }
             }
@@ -48,7 +63,7 @@
             "options": {
                 "statusbar": {
                     "label": "$(symbol-event) Flash",
-                    "color": "#5fca34"
+                    "color": "#6277ee"
                 }
             }
         }
